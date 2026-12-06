@@ -744,6 +744,42 @@ async function main() {
     pass('总高度 ' + total + '；compact ' + compact.height + '（' + compact.kinds.join(',') + '）；error ' + errors.height + ' ' + errors.text.replace(/\s+/g, ' '));
   });
 
+  await run('主题：跟随系统外观（prefers-color-scheme 变化）', async () => {
+    // 前提：本步骤之前没有任何手动切主题的操作（prefs.theme 为空才跟随系统）
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+    await waitFor('document.documentElement.dataset.theme === "light"', '系统切到浅色后页面跟随', 5000);
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+    await waitFor('document.documentElement.dataset.theme === "dark"', '系统切到深色后页面跟随', 5000);
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+    await waitFor('document.documentElement.dataset.theme === "light"', '恢复浅色后页面跟随', 5000);
+    pass('模拟系统三次切换 prefers-color-scheme，页面 data-theme 均跟随');
+  });
+
+  await run('主题：T 键三态循环（跟随 → 浅色 → 深色 → 跟随），手动档不跟随系统', async () => {
+    const readThemeButton = () => evaluate('(() => { const button = document.getElementById("btn-theme"); return { pressed: button.getAttribute("aria-pressed"), icon: button.querySelector("use").getAttribute("href"), theme: document.documentElement.dataset.theme, label: button.getAttribute("aria-label") }; })()');
+    await press('t', 84);
+    await sleep(200);
+    const light = await readThemeButton();
+    check(light.pressed === 'false' && light.icon === '#i-sun' && light.theme === 'light', '第一次 T 应为手动浅色：' + JSON.stringify(light));
+    await press('t', 84);
+    await sleep(200);
+    const dark = await readThemeButton();
+    check(dark.pressed === 'false' && dark.icon === '#i-moon' && dark.theme === 'dark', '第二次 T 应为手动深色：' + JSON.stringify(dark));
+    // 手动深色下模拟系统切到浅色：不得跟随
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+    await sleep(400);
+    const stillDark = await readThemeButton();
+    check(stillDark.theme === 'dark' && stillDark.icon === '#i-moon', '手动深色不应跟随系统：' + JSON.stringify(stillDark));
+    await press('t', 84);
+    await sleep(200);
+    const back = await readThemeButton();
+    check(back.pressed === 'true' && back.icon === '#i-auto', '第三次 T 应回到跟随档（按钮高亮 + 自动图标）：' + JSON.stringify(back));
+    check(back.theme === 'light', '回到跟随档后应按模拟的系统浅色呈现：' + JSON.stringify(back));
+    pass('三态循环 ✓ 手动深色固定 ✓ 回到跟随后按系统呈现（图标 ' + [light.icon, dark.icon, back.icon].join('→') + '）');
+  });
+
+  // 全文检索的断言绑定合成数据的文案与行数（12 次调用、提示词正文里的特定词），放 FIXTURE 分支跑
+
   await run('键盘：↑ ↓ 切换调用、N 仅看新增、E / Shift+E、[ ] 栏位、T 主题、? 帮助、Esc', async () => {
     await evaluate('document.activeElement && document.activeElement.blur()');
     // 选中的是第 1 次调用时先往下走一格，保证 ↑ 有地方可回
@@ -779,9 +815,10 @@ async function main() {
     await press(']', 221);
     const focusBeforeTheme = await evaluate('({ tag: document.activeElement && document.activeElement.tagName, id: document.activeElement && document.activeElement.id, before: document.documentElement.dataset.theme })');
     await press('t', 84);
+    // 此时主题处于跟随档（三态用例结束态），T 的第一站是手动浅色
     const theme = await evaluate('document.documentElement.dataset.theme');
-    // 页面跟随系统外观起步（无头 Chrome 取的是当下系统的明暗），所以只断言「切到了另一个」
-    check(theme !== focusBeforeTheme.before, 'T 没有切换主题（按键前焦点在 ' + JSON.stringify(focusBeforeTheme) + '，按后仍是 ' + theme + '）');
+    const themeLabel = await evaluate('document.getElementById("btn-theme").getAttribute("aria-label")');
+    check(theme === 'light' && (themeLabel || '').includes('浅色'), 'T（跟随档之后）应切到手动浅色：主题 ' + theme + '，按钮「' + themeLabel + '」');
     await evaluate('document.querySelector(".tab[data-tab=\'messages\']").click(); document.getElementById("detail").scrollTop = 0');
     await sleep(250);
     await shot('12-overview-1440-' + theme);
@@ -882,6 +919,50 @@ async function main() {
   if (FIXTURE) {
     await evaluate('(() => { const node = [...document.querySelectorAll("#sessions .session")].find((n) => n.dataset.key.includes("fixture")); node.click(); })()');
     await waitFor(LOADED, '合成轨迹索引完成', 60000);
+
+    await run('筛选调用：全文检索消息与提示词正文', async () => {
+      const typeFilter = (value) => evaluate('(() => { const box = document.getElementById("filter-text"); box.value = ' + JSON.stringify(value) + '; box.dispatchEvent(new Event("input", { bubbles: true })); })()');
+      // 「demo coding assistant」只出现在合成数据的系统提示词正文里，行级元数据（摘要/来源/ID/模型/工具名）搜不到
+      await typeFilter('demo coding assistant');
+      await waitFor('document.querySelectorAll("#calls .call").length === 12 && document.getElementById("fulltext-status").textContent.includes("正文命中")', '全文扫描完成且全部命中', 30000);
+      const full = await evaluate('({ rows: document.querySelectorAll("#calls .call").length, status: document.getElementById("fulltext-status").textContent })');
+      check(full.rows === 12, '提示词正文应命中全部 12 次调用：' + JSON.stringify(full));
+      await shot('f08-fulltext-system');
+      // 超长不换行串的 q 序列在响应预览的截断范围之外，只有第 1 次调用的正文里有
+      await typeFilter('qqqqqqqqqqqq');
+      await waitFor('document.querySelectorAll("#calls .call").length === 1 && document.getElementById("fulltext-status").textContent.includes("正文命中 1")', '长 q 串只命中第 1 次调用', 30000);
+      const only = await evaluate('({ rows: document.querySelectorAll("#calls .call").length, first: (document.querySelector("#calls .call") || {}).dataset ? document.querySelector("#calls .call").dataset.i : "" })');
+      check(String(only.first) === '0', '长 q 串应只命中第 1 次调用：' + JSON.stringify(only));
+      await typeFilter('');
+      await waitFor('document.querySelectorAll("#calls .call").length === 12 && document.getElementById("fulltext-status").hidden', '清空筛选恢复 12 行且状态消失', 10000);
+      pass('系统提示词 ' + full.status + '；长 q 串 1/12（调用 #0）；清空恢复');
+    });
+
+    await run('调用内搜索：上 / 下箭头滚动定位到当前匹配并高亮', async () => {
+      // 「先读文件」出现在 assistant 消息的文本正文里（每条 assistant 一处），mark 高亮与导航都有明确的落点；
+      // 匹配落在 tool-call JSON 里的场景（无 mark）由消息级 msg--current 标记兜底
+      await evaluate('(() => { const el = document.querySelector("#tab-panel input[type=search]"); el.value = "先读文件"; el.dispatchEvent(new Event("input", { bubbles: true })); })()');
+      await sleep(400);
+      await evaluate('(() => { const el = document.getElementById("detail"); el.scrollTop = el.scrollHeight; })()');
+      await sleep(200);
+      const before = await evaluate('Math.round(document.getElementById("detail").scrollTop)');
+      const clickNext = () => evaluate('(() => { const b = [...document.querySelectorAll("#tab-panel button")].find((x) => (x.getAttribute("aria-label") || "").includes("下一个匹配")); if (!b) throw new Error("找不到「下一个匹配」按钮"); b.click(); })()');
+      await clickNext();
+      await sleep(450);
+      const first = await evaluate('(() => { const detail = document.getElementById("detail"); const d = detail.getBoundingClientRect(); const target = document.querySelector("#tab-panel .msg--current"); const inView = target ? (() => { const r = target.getBoundingClientRect(); return r.bottom > d.top && r.top < d.bottom; })() : false; return { scroll: Math.round(detail.scrollTop), active: !!document.querySelector("#tab-panel mark.is-active"), hasCurrent: !!target, targetInView: inView, cursor: (document.querySelector("#tab-panel .toolbar__label.mono") || {}).textContent }; })()');
+      check(first.scroll !== before, '点击「下一个匹配」后没有滚动：滚动前 ' + before + '，点击后 ' + first.scroll);
+      check(first.hasCurrent, '当前匹配消息没有 msg--current 标记');
+      check(first.targetInView, '当前匹配消息不在可视区内：' + JSON.stringify(first));
+      check(first.active, '当前匹配没有 is-active 高亮');
+      await clickNext();
+      await sleep(450);
+      const second = await evaluate('(() => ({ scroll: Math.round(document.getElementById("detail").scrollTop), activeText: (document.querySelector("#tab-panel mark.is-active") || {}).textContent || "", cursor: (document.querySelector("#tab-panel .toolbar__label.mono") || {}).textContent }))()');
+      check(second.scroll !== first.scroll, '第二次导航没有继续滚动：' + JSON.stringify(second));
+      await evaluate('(() => { const el = document.querySelector("#tab-panel input[type=search]"); el.value = ""; el.dispatchEvent(new Event("input", { bubbles: true })); })()');
+      await sleep(250);
+      pass('滚动 ' + before + ' → ' + first.scroll + ' → ' + second.scroll + '；计数 ' + first.cursor + ' → ' + second.cursor + '；is-active「' + String(second.activeText).slice(0, 16) + '」');
+    });
+
     const fixtureKey = await evaluate('document.querySelector("#sessions .session[aria-selected=true]").dataset.key');
     /** 选中第 index 次调用（从 0 起）并切到指定页签 */
     const go = async (index, tab = 'messages') => {

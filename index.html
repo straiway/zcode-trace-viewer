@@ -835,6 +835,14 @@ ol {
   min-width: 0;
 }
 
+.filters__status {
+  flex: none;
+  align-self: center;
+  font-size: 11px;
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+
 .spark {
   flex: none;
   position: relative;
@@ -1791,6 +1799,16 @@ mark.is-active {
   outline: 1px solid var(--warn);
 }
 
+/* 搜索焦点的当前条目：左侧色条与底色都强调一下，方便在滚动定位后一眼认出 */
+.msg--current .msg__rail {
+  width: 3px;
+  background: var(--accent-hi);
+}
+
+.msg--current > .msg__head {
+  background: color-mix(in srgb, var(--accent-hi) 14%, transparent);
+}
+
 .later {
   margin: 16px 0;
   text-align: center;
@@ -2398,8 +2416,9 @@ kbd {
     <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/></symbol>
     <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 3.5V7H10"/></symbol>
-    <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3.4"/><path d="M8 0.8V2.4M8 13.6V15.2M0.8 8H2.4M13.6 8H15.2M2.9 2.9l1.2 1.2M11.9 11.9l1.2 1.2M2.9 13.1l1.2-1.2M11.9 4.1l1.2-1.2"/></symbol>
     <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13.5 9.6A5.6 5.6 0 1 1 6.4 2.5a4.5 4.5 0 0 0 7.1 7.1z"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 16 16"><path d="M8 2.5A5.5 5.5 0 0 0 8 13.5z"/><path d="M10.4 3.9a5 5 0 0 1 0 8.2M12.6 2.6l.8-1.1M14 8h1.3M12.6 13.4l.8 1.1" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></symbol>
     <symbol id="i-help" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5"/><path d="M6.2 6.2a1.9 1.9 0 1 1 2.7 1.7c-.6.3-.9.7-.9 1.4"/><path d="M8 11.6v.1"/></symbol>
     <symbol id="i-panel" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M6.5 3v10"/></symbol>
     <symbol id="i-expand" viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5L9.2 6.8M2.5 13.5l4.3-4.3"/></symbol>
@@ -2430,10 +2449,10 @@ kbd {
   </div>
   <div class="topbar__actions">
     <button class="chip-btn" id="btn-follow" type="button" aria-pressed="false" title="实时跟随正在写入的会话 (F)">
-      <span class="live" aria-hidden="true"></span>跟随
+      <span class="live" aria-hidden="true"></span>实时跟随
     </button>
-    <button class="icon-btn" id="btn-refresh" type="button" aria-label="重新加载当前会话" title="重新加载 (R)">
-      <svg class="icon"><use href="#i-refresh"/></svg>
+    <button class="chip-btn" id="btn-refresh" type="button" aria-label="重新加载当前会话" title="重新加载 (R)">
+      <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>刷新
     </button>
     <button class="icon-btn" id="btn-theme" type="button" aria-label="切换明暗主题" title="明暗主题 (T)">
       <svg class="icon"><use href="#i-moon"/></svg>
@@ -2471,8 +2490,9 @@ kbd {
       <div class="filters__row">
         <label class="field">
           <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-          <input type="search" id="filter-text" placeholder="筛选调用" aria-label="按文本筛选调用" autocomplete="off">
+          <input type="search" id="filter-text" placeholder="筛选调用" title="按文本筛选调用：匹配摘要、来源、ID、模型、工具名，也全文检索消息与提示词正文" aria-label="按文本筛选调用" autocomplete="off">
         </label>
+        <span class="filters__status" id="fulltext-status" role="status" hidden></span>
       </div>
       <div class="filters__row">
         <select class="select" id="filter-source" aria-label="按来源筛选"></select>
@@ -2515,6 +2535,7 @@ kbd {
     </button>
   </div>
   <div class="help__body">
+    <div class="help__row"><span></span><span class="help__desc">时间线的「筛选调用」会匹配摘要、来源、ID、模型、工具名，也会全文检索消息与提示词正文（原始行按原样匹配，含引号、换行的短语在 JSON 里是转义形态，搜不到）。「在本次调用里搜索」的上 / 下箭头会滚到并高亮当前匹配。主题是三态：跟随系统（默认，按钮高亮，自动响应系统深浅切换）→ 浅色 → 深色，点按钮或按 T 循环。</span></div>
     <div class="help__row"><span><kbd>↑</kbd> <kbd>↓</kbd></span><span class="help__desc">切换到上一次 / 下一次调用</span></div>
     <div class="help__row"><span><kbd>Enter</kbd></span><span class="help__desc">在会话列表里打开当前会话</span></div>
     <div class="help__row"><span><kbd>/</kbd></span><span class="help__desc">聚焦调用筛选框</span></div>
@@ -2538,7 +2559,7 @@ kbd {
   //
   // 纯逻辑、无 DOM：解析 ~/.zcode/cli/{rollout,debug}/model-io-*.jsonl，还原 delta 压缩，
   // 归一化消息。主线程与 Web Worker 共用这一份代码；tests/core.test.mjs 按标记把本块
-  // 提取出来在 Node 里跑。移植自 ZCode 开源实现的位置都标了 file:line。
+  // 提取出来在 Node 里跑。还原口径与官方面板一致，差异点都在各函数的注释里。
   // ═══════════════════════════════════════════════════════════════════════════
 
   const MODEL_IO_TYPE = 'model_io';
@@ -3602,11 +3623,20 @@ kbd {
 
   const prefs = loadPrefs();
 
-  function applyTheme(theme) {
-    document.documentElement.dataset.theme = theme;
+  function applyTheme(mode) {
+    // mode: ''（跟随系统）/ 'light' / 'dark'。图标显示当前状态：跟随=自动、浅色=太阳、深色=月亮；
+    // 跟随档按钮高亮（aria-pressed），手动档不高亮——再按一次 T 可回到跟随
+    const resolved = mode === 'light' || mode === 'dark' ? mode : currentTheme();
+    document.documentElement.dataset.theme = resolved;
     const button = $('#btn-theme');
-    button.querySelector('use').setAttribute('href', theme === 'dark' ? '#i-sun' : '#i-moon');
-    button.setAttribute('aria-label', theme === 'dark' ? '切换到浅色主题' : '切换到深色主题');
+    const icon = mode === 'light' ? '#i-sun' : mode === 'dark' ? '#i-moon' : '#i-auto';
+    const label = mode === 'light' ? '主题：浅色（点击切换到深色）'
+      : mode === 'dark' ? '主题：深色（点击恢复跟随系统）'
+        : '主题：跟随系统（点击切换到浅色）';
+    button.querySelector('use').setAttribute('href', icon);
+    button.setAttribute('aria-pressed', String(!mode));
+    button.setAttribute('aria-label', label);
+    button.title = label;
   }
 
   function currentTheme() {
@@ -3652,6 +3682,8 @@ kbd {
     following: false,
     followTimer: 0,
     filter: { text: '', source: 'all', status: 'all', model: 'all' },
+    // 「筛选调用」的正文全文检索：逐调用读原始行做包含匹配（见 scanFulltext）。hits: 调用序号 → 命中次数
+    fulltext: { needle: '', hits: new Map(), scanning: false, seq: 0 },
     view: { tab: prefs.tab || 'messages', onlyNew: false, roles: null, parts: null, tool: 'all', search: '', cursor: 0 },
     expand: new Map(), // 调用序号 → Map(消息序号, 是否展开)
     rowHeight: 50,
@@ -3777,6 +3809,14 @@ kbd {
     state.received = message.received;
     state.consumed = message.consumed;
     if (message.calls.length && state.follow) pulseLive();
+    // 文件追加了新调用：之前的全文检索不再完整，作废缓存；有筛选词时重扫（实时跟随场景）
+    if (message.calls.length && (state.fulltext.hits.size || state.fulltext.scanning)) {
+      state.fulltext.seq += 1;
+      state.fulltext.hits = new Map();
+      state.fulltext.scanning = false;
+      if (state.filter.text.trim() && !state.loading) scanFulltext();
+      updateFulltextStatus();
+    }
     updateProgress();
     scheduleRender();
   }
@@ -3839,6 +3879,12 @@ kbd {
     state.recordMeta = null;
     state.recordSeq += 1;
     state.loading = true;
+    // 换了文件：上一次的全文检索结果全部作废（有筛选词时加载完成后重扫）
+    state.fulltext.seq += 1;
+    state.fulltext.needle = '';
+    state.fulltext.hits = new Map();
+    state.fulltext.scanning = false;
+    updateFulltextStatus();
     state.loadError = null;
     state.size = 0;
     state.received = 0;
@@ -3872,6 +3918,7 @@ kbd {
       }
       state.loading = false;
       hideProgress();
+      if (state.filter.text.trim()) scanFulltext(); // 带着筛选词换会话：对新文件重扫正文
       const wanted = Number.isInteger(options.call) && options.call >= 0 && options.call < state.calls.length
         ? options.call
         : state.calls.length - 1;
@@ -4272,20 +4319,81 @@ kbd {
     return call._search;
   }
 
-  function matchesFilter(call) {
+  function matchesFilter(call, index) {
     const filter = state.filter;
     if (filter.source !== 'all' && call.sourceKind !== filter.source) return false;
     if (filter.status === 'error' && !call.hasError) return false;
     if (filter.status === 'ok' && call.hasError) return false;
     if (filter.model !== 'all' && (call.modelId || '') !== filter.model) return false;
-    return !filter.text || callSearchText(call).includes(filter.text.toLowerCase());
+    if (!filter.text) return true;
+    if (callSearchText(call).includes(filter.text.toLowerCase())) return true;
+    // 行级元数据没命中，再看正文全文检索的缓存（词一致才有效；扫描是异步的，命中会陆续并入）
+    return state.fulltext.needle === filter.text.toLowerCase() && state.fulltext.hits.has(index);
   }
 
   function applyFilter() {
     state.visible = [];
     state.calls.forEach((call, index) => {
-      if (matchesFilter(call)) state.visible.push(index);
+      if (matchesFilter(call, index)) state.visible.push(index);
     });
+  }
+
+  /**
+   * 「筛选调用」的正文全文检索：行级元数据（摘要、来源、ID、模型、工具名）搜不到消息正文和提示词，
+   * 这里逐调用读原始行的字节区间（原始 JSONL 行本身就含完整请求与响应），做大小写不敏感的包含匹配。
+   * 逐调用异步执行（每个 await 都让出主线程，界面不冻结）；新输入 / 换会话 / 文件追加都会使旧扫描作废。
+   * 限制：搜的是转义前的文本按原样匹配，含引号、换行的短语在 JSON 里是转义形态，搜不到。
+   */
+  async function scanFulltext() {
+    const fulltext = state.fulltext;
+    const seq = ++fulltext.seq;
+    const needle = state.filter.text.trim().toLowerCase();
+    fulltext.needle = needle;
+    fulltext.hits = new Map();
+    if (!needle || !state.source) {
+      fulltext.scanning = false;
+      updateFulltextStatus();
+      refilter();
+      return;
+    }
+    fulltext.scanning = true;
+    updateFulltextStatus();
+    const decoder = new TextDecoder();
+    try {
+      for (let index = 0; index < state.calls.length; index += 1) {
+        if (seq !== fulltext.seq || needle !== fulltext.needle) return; // 已有更新的输入或会话，本轮作废
+        const call = state.calls[index];
+        if (!call || !(call.end > call.start)) continue;
+        const buffer = await state.source.read(call.start, call.end - call.start);
+        if (seq !== fulltext.seq || needle !== fulltext.needle) return;
+        const haystack = decoder.decode(buffer).toLowerCase();
+        let hits = 0;
+        for (let pos = haystack.indexOf(needle); pos !== -1; pos = haystack.indexOf(needle, pos + needle.length)) hits += 1;
+        if (hits) {
+          fulltext.hits.set(index, hits);
+          refilter(); // 命中的调用立刻进时间线
+        }
+      }
+    } finally {
+      if (seq === fulltext.seq) {
+        fulltext.scanning = false;
+        updateFulltextStatus();
+        refilter();
+      }
+    }
+  }
+
+  function updateFulltextStatus() {
+    const node = $('#fulltext-status');
+    if (!node) return;
+    if (state.fulltext.scanning) {
+      node.textContent = '全文检索中…';
+      node.hidden = false;
+    } else {
+      const hits = state.fulltext.hits.size;
+      node.hidden = !hits;
+      node.textContent = hits ? '正文命中 ' + core.formatCount(hits) + ' 个调用' : '';
+    }
   }
 
   function refreshModelFilter() {
@@ -5048,6 +5156,7 @@ kbd {
 
     const fresh = call.newApplicable ? messages.filter((message) => message.index >= call.newStart).length : 0;
     const matches = needle ? messages.filter((message) => messagePasses(message, call)) : [];
+    let toolbarComposing = false; // IME 组词期间不应用搜索（见 bindTextInput 的说明）
 
     return h('div', { class: 'toolbar' },
       h('div', { class: 'toolbar__group' }, h('span', { class: 'toolbar__label', text: '角色' }), roleChips,
@@ -5063,7 +5172,9 @@ kbd {
         }), '仅看新增', h('span', { class: 'chip__count', text: call.newApplicable ? core.formatCount(fresh) : '—' })),
         h('label', { class: 'field' }, icon('search'), h('input', {
           type: 'search', placeholder: '在本次调用里搜索', 'aria-label': '在本次调用里搜索', autocomplete: 'off', value: view.searchText,
-          oninput: (event) => setSearch(event.target.value),
+          oninput: (event) => { if (!event.isComposing && !toolbarComposing) setSearch(event.target.value); },
+          oncompositionstart: () => { toolbarComposing = true; },
+          oncompositionend: (event) => { toolbarComposing = false; setSearch(event.target.value); },
           onkeydown: (event) => {
             if (event.key === 'Enter') { event.preventDefault(); gotoMatch(event.shiftKey ? -1 : 1); }
           },
@@ -5132,16 +5243,20 @@ kbd {
 
   function gotoMatch(delta) {
     const call = state.calls[state.selected];
-    const matches = call ? currentMessages().filter((message) => messagePasses(message, call)) : [];
+    const needle = searchNeedle().toLowerCase();
+    // 只在真正包含搜索词的消息之间导航（视图过滤之外再按正文过滤），否则会跳到没有匹配的消息上，
+    // 计数（1 / N）数的也是这个列表
+    const matches = call ? currentMessages().filter((message) => messagePasses(message, call)
+      && (!needle || searchableText(message).includes(needle))) : [];
     if (!matches.length) return;
     state.view.cursor = (Math.min(state.view.cursor, matches.length - 1) + delta + matches.length) % matches.length;
-    state.view.focusIndex = matches[state.view.cursor].index;
-    setExpanded(call.i, state.view.focusIndex, true);
+    const target = matches[state.view.cursor].index;
+    state.view.focusIndex = target;
+    setExpanded(call.i, target, true);
     $('#tab-panel')?.replaceWith(renderTabPanel(call));
-    requestAnimationFrame(() => {
-      const node = $('#tab-panel .msg[data-index="' + state.view.focusIndex + '"]');
-      if (node) node.scrollIntoView({ block: 'center' });
-    });
+    // replaceWith 是同步渲染，目标消息此刻已在 DOM 里，直接滚动（rAF 在无头/后台页会被节流，不可靠）
+    const node = $('#tab-panel .msg[data-index="' + target + '"]');
+    if (node) node.scrollIntoView({ block: 'center' });
   }
 
   function debounce(fn, ms) {
@@ -5150,6 +5265,26 @@ kbd {
       clearTimeout(timer);
       timer = setTimeout(() => fn(...args), ms);
     };
+  }
+
+  /**
+   * 文本输入的统一绑定：IME 组词期间（composition 未结束）不应用，选字完成后应用最终值。
+   * 直接监听 input 会把拼音字母也当搜索词（中文输入法下输入框里出现 fu'zhifu' 这类串）。
+   */
+  function bindTextInput(input, onValue, { debounceMs = 0 } = {}) {
+    const debounced = debounceMs ? debounce(() => onValue(input.value), debounceMs) : null;
+    let composing = false;
+    input.addEventListener('compositionstart', () => { composing = true; });
+    input.addEventListener('compositionend', () => {
+      composing = false;
+      if (debounced) debounced();
+      else onValue(input.value);
+    });
+    input.addEventListener('input', (event) => {
+      if (composing || event.isComposing) return;
+      if (debounced) debounced();
+      else onValue(input.value);
+    });
   }
 
   function messageBanners(call) {
@@ -5240,11 +5375,12 @@ kbd {
     const needle = searchNeedle();
     const hit = !!needle && searchableText(message).includes(needle.toLowerCase());
     const open = isMessageOpen(call, message) || hit;
+    const current = state.view.focusIndex !== undefined && state.view.focusIndex === message.index; // 本次渲染的搜索焦点条目
     const headId = 'msg-' + message.index + '-head';
     const bodyId = 'msg-' + message.index + '-body';
     const fresh = call.newApplicable && message.index >= call.newStart;
     const preview = messagePreview(message);
-    const node = h('div', { class: 'msg', role: 'listitem', dataset: { index: String(message.index), role: message.role } },
+    const node = h('div', { class: 'msg' + (current ? ' msg--current' : ''), role: 'listitem', dataset: { index: String(message.index), role: message.role } },
       h('button', { class: 'msg__head', type: 'button', id: headId, 'aria-expanded': String(open), 'aria-controls': bodyId },
         h('span', { class: 'msg__rail', 'aria-hidden': 'true' }),
         h('span', { class: 'msg__role', text: core.ROLE_LABELS[message.role] || message.role }),
@@ -5291,15 +5427,12 @@ kbd {
     const active = !!needle && state.view.focusIndex === message.index;
     const systemText = message.role === 'system';
 
-    const textBlock = (text, className) => {
-      const pre = h('pre', { class: 'body' + (className ? ' ' + className : '') }, markedText(text, needle));
-      content.append(clampLong(pre, text.length));
-      if (active) pre.querySelector('mark')?.classList.add('is-active');
-    };
-
     for (const part of message.parts) {
       if (part.type === 'text') {
-        if (partVisible('text')) textBlock(part.text, systemText ? 'body--system' : '');
+        if (partVisible('text')) {
+          const pre = h('pre', { class: 'body' + (systemText ? ' body--system' : '') }, markedText(part.text, needle));
+          content.append(clampLong(pre, part.text.length));
+        }
       } else if (part.type === 'reasoning') {
         if (partVisible('reasoning')) {
           content.append(h('div', { class: 'part' }, h('div', { class: 'part__label' }, icon('info'), '推理 · ' + core.formatCount(part.text.length) + ' 字符'),
@@ -5322,6 +5455,8 @@ kbd {
       content.append(h('div', { class: 'part' }, h('div', { class: 'part__label' }, icon('info'), '其他字段'), jsonTree(extras)));
     }
     if (!content.childNodes.length) content.append(h('p', { class: 'body body--muted', text: '（这一类片段已被过滤掉）' }));
+    // 搜索焦点的当前条目：无论匹配落在哪类片段里，都把正文中第一个命中标出来（配合 gotoMatch 的滚动定位）
+    if (active) content.querySelector('mark')?.classList.add('is-active');
   }
 
   /** 超长正文默认限高，底部给「展开全文」 */
@@ -5499,10 +5634,15 @@ kbd {
     appendAll(panel, [
       h('div', { class: 'toolbar' },
         h('div', { class: 'toolbar__group' },
-          h('label', { class: 'field' }, icon('search'), h('input', {
-            type: 'search', placeholder: '按名称或描述筛选', 'aria-label': '筛选工具定义', autocomplete: 'off',
-            oninput: (event) => apply(event.target.value),
-          })),
+          h('label', { class: 'field' }, icon('search'), (() => {
+            let composing = false;
+            return h('input', {
+              type: 'search', placeholder: '按名称或描述筛选', 'aria-label': '筛选工具定义', autocomplete: 'off',
+              oninput: (event) => { if (!event.isComposing && !composing) apply(event.target.value); },
+              oncompositionstart: () => { composing = true; },
+              oncompositionend: (event) => { composing = false; apply(event.target.value); },
+            });
+          })()),
           count)),
       list]);
     apply('');
@@ -5903,8 +6043,11 @@ kbd {
     }
   }
 
-  function toggleTheme() {
-    prefs.theme = currentTheme() === 'dark' ? 'light' : 'dark';
+  function cycleTheme() {
+    // 三态循环：跟随系统 → 浅色 → 深色 → 回到跟随系统
+    const order = ['', 'light', 'dark'];
+    const index = order.indexOf(prefs.theme === 'light' ? 'light' : prefs.theme === 'dark' ? 'dark' : '');
+    prefs.theme = order[(index + 1) % order.length];
     savePrefs();
     applyTheme(prefs.theme);
   }
@@ -5946,7 +6089,7 @@ kbd {
       case '[': setPane('sessions', !paneVisible('sessions')); break;
       case ']': setPane('timeline', !paneVisible('timeline')); break;
       case 'r': case 'R': reloadCurrent(); break;
-      case 't': case 'T': toggleTheme(); break;
+      case 't': case 'T': cycleTheme(); break;
       case '?': openHelp(); break;
       default: break;
     }
@@ -6027,7 +6170,16 @@ kbd {
     else narrowQuery.addListener(onBreakpoint);
     $('#btn-follow').addEventListener('click', () => setFollow(!state.follow));
     $('#btn-refresh').addEventListener('click', reloadCurrent);
-    $('#btn-theme').addEventListener('click', toggleTheme);
+    $('#btn-theme').addEventListener('click', cycleTheme);
+    // 跟随档（prefs.theme 为空）下系统深浅切换实时生效；手动档不动
+    const schemeQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+    if (schemeQuery) {
+      const onSystemScheme = () => {
+        if (prefs.theme !== 'dark' && prefs.theme !== 'light') applyTheme(prefs.theme);
+      };
+      if (schemeQuery.addEventListener) schemeQuery.addEventListener('change', onSystemScheme);
+      else schemeQuery.addListener(onSystemScheme);
+    }
     $('#btn-help').addEventListener('click', openHelp);
     $('#help-close').addEventListener('click', () => $('#help').close());
     $('#help').addEventListener('click', (event) => {
@@ -6035,10 +6187,11 @@ kbd {
     });
     $('#progress-cancel').addEventListener('click', cancelLoad);
 
-    $('#filter-text').addEventListener('input', debounce((event) => {
-      state.filter.text = event.target.value.trim();
+    bindTextInput($('#filter-text'), () => {
+      state.filter.text = $('#filter-text').value.trim();
       refilter();
-    }, 150));
+      scanFulltext();
+    }, { debounceMs: 150 });
     for (const id of ['filter-source', 'filter-status', 'filter-model']) {
       $('#' + id).addEventListener('change', (event) => {
         state.filter[id.replace('filter-', '')] = event.target.value;
@@ -6121,7 +6274,7 @@ kbd {
 
   function init() {
     state.rowHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--row-h')) || 50;
-    applyTheme(currentTheme());
+    applyTheme(prefs.theme);
     applyWidths();
     fillSourceFilter();
     bindEvents();
